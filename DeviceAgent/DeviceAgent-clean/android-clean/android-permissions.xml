@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tambahkan permission berikut ke AndroidManifest.xml di android/app/src/main/
+  di dalam tag <manifest> sebelum <application>
+-->
+
+<!--
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+Untuk Screen Capture (Android 10+):
+<uses-permission android:name="android.permission.MEDIA_PROJECTION" />
+-->
+
+<!--
+  Tambahkan di dalam <application> tag:
+
+  <service
+    android:name="com.rnfs.RNFSService"
+    android:exported="false" />
+
+  Untuk background location service:
+  <service
+    android:name=".LocationForegroundService"
+    android:foregroundServiceType="location"
+    android:exported="false" />
+-->
