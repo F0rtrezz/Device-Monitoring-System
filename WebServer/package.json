@@ -1,0 +1,20 @@
+{
+  "name": "parental-monitoring-consent",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "echo 'No lint configured yet'",
+    "typecheck": "echo 'No typecheck configured yet'",
+    "dev": "concurrently -n server,web -c blue,magenta \"npm:dev --workspace apps/server\" \"npm:dev --workspace apps/web\"",
+    "build": "npm run build --workspaces",
+    "start": "npm run start --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}
+

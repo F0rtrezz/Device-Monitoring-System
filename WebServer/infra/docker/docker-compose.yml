@@ -1,0 +1,45 @@
+services:
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: parental
+      POSTGRES_USER: parental
+      POSTGRES_PASSWORD: parental
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  server:
+    build:
+      context: ../../
+      dockerfile: infra/docker/server.Dockerfile
+    image: docker-server:latest
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://parental:parental@postgres:5432/parental
+      JWT_ACCESS_SECRET: change_me_access_secret_very_long_string
+      JWT_REFRESH_SECRET: change_me_refresh_secret_very_long_string
+      # Allow semua origin agar Android (ngrok/emulator/device fisik) bisa connect
+      CLIENT_ORIGIN: "*"
+      LOG_RETENTION_MINUTES: 50
+    ports:
+      - "4000:4000"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../../
+      dockerfile: infra/docker/web.Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+    restart: unless-stopped
+
+volumes:
+  postgres_data: {}

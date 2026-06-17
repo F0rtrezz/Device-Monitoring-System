@@ -1,0 +1,258 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum ConsentType {
+  SCREEN_SHARE
+  REMOTE_ASSISTANCE
+}
+
+enum ConsentDecision {
+  PENDING
+  ALLOW
+  DENY
+}
+
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+}
+
+enum AuditAction {
+  CONSENT_REQUESTED
+  CONSENT_DECIDED
+  SCREEN_SESSION_STARTED
+  SCREEN_SESSION_STOPPED
+  REMOTE_REQUESTED
+  REMOTE_DECIDED
+  REMOTE_ACCESS_STARTED
+  REMOTE_ACCESS_STOPPED
+  NOTIFICATION_SENT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  role         Role
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  devices Device[]
+
+  // Admin relations
+  adminAuditLogs AdminAuditLog[] @relation("admin_audit_admin")
+
+  // Admin actions that start real-world access
+  accessHistory AccessHistory[]
+
+  // Admin-initiated consents
+  consents       Consent[]
+  remoteRequests RemoteRequest[]
+  notifications  Notification[]
+
+  // Capture sessions & related data
+  captureSessions UserCaptureSession[]
+  UserLocation    UserLocation[]
+  UserFile        UserFile[]
+}
+
+// explicit join model name to satisfy opposite relations
+model AdminConsent {
+  id          String @id @default(cuid())
+  adminUserId String
+}
+
+model Device {
+  id          String @id @default(cuid())
+  ownerUserId String
+
+  name       String
+  status     DeviceStatus @default(OFFLINE)
+  lastSeenAt DateTime?
+
+  gpsEnabled Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownerUser      User            @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  consents       Consent[]
+  screenSessions ScreenSession[]
+  remoteRequests RemoteRequest[]
+
+  notifications Notification[]
+  auditLogs     AdminAuditLog[]
+  accessHistory AccessHistory[]
+}
+
+model Consent {
+  id          String @id @default(cuid())
+  deviceId    String
+  adminUserId String
+
+  type     ConsentType
+  decision ConsentDecision @default(PENDING)
+
+  // expiration window for consent session
+  requestedAt DateTime  @default(now())
+  decisionAt  DateTime?
+  expiresAt   DateTime
+
+  sessionId String? // screen session id / remote session id
+
+  adminUser User   @relation(fields: [adminUserId], references: [id])
+  device    Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  screenSessions ScreenSession[]
+
+  @@index([deviceId, type, decision])
+}
+
+model ScreenSession {
+  id        String @id @default(cuid())
+  deviceId  String
+  consentId String
+
+  status    String    @default("ACTIVE")
+  createdAt DateTime  @default(now())
+  stoppedAt DateTime?
+
+  device  Device  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  consent Consent @relation(fields: [consentId], references: [id], onDelete: Cascade)
+}
+
+model RemoteRequest {
+  id          String @id @default(cuid())
+  deviceId    String
+  adminUserId String
+
+  decision ConsentDecision @default(PENDING)
+
+  requestedAt DateTime  @default(now())
+  decisionAt  DateTime?
+  expiresAt   DateTime
+
+  accessStartedAt DateTime?
+  accessStoppedAt DateTime?
+
+  device    Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  adminUser User   @relation(fields: [adminUserId], references: [id])
+}
+
+model AdminAuditLog {
+  id          String @id @default(cuid())
+  adminUserId String
+  deviceId    String
+
+  action    AuditAction
+  createdAt DateTime    @default(now())
+
+  meta Json?
+
+  adminUser User   @relation("admin_audit_admin", fields: [adminUserId], references: [id])
+  device    Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, createdAt])
+}
+
+model AccessHistory {
+  id          String @id @default(cuid())
+  adminUserId String
+  deviceId    String
+
+  consentId String?
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  adminUser User   @relation(fields: [adminUserId], references: [id])
+  device    Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, startedAt])
+}
+
+model Notification {
+  id          String @id @default(cuid())
+  deviceId    String
+  adminUserId String
+
+  title     String
+  body      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  device    Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  adminUser User   @relation(fields: [adminUserId], references: [id])
+}
+
+enum CaptureStatus {
+  PENDING
+  READY
+  EXPIRED
+}
+
+enum UserFileCategory {
+  VIDEO
+  GAMBAR
+  DOKUMEN
+}
+
+model UserCaptureSession {
+  id        String        @id @default(cuid())
+  userId    String
+  status    CaptureStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locations UserLocation[]
+  files     UserFile[]
+
+  @@index([userId, createdAt])
+}
+
+model UserLocation {
+  id               String @id @default(cuid())
+  userId           String
+  captureSessionId String
+
+  lat      Float
+  lng      Float
+  accuracy Float?
+
+  createdAt DateTime @default(now())
+
+  captureSession UserCaptureSession @relation(fields: [captureSessionId], references: [id], onDelete: Cascade)
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([captureSessionId, createdAt])
+}
+
+model UserFile {
+  id               String @id @default(cuid())
+  userId           String
+  captureSessionId String
+
+  category    UserFileCategory
+  filename    String
+  mimeType    String?
+  size        Int?
+  storagePath String
+
+  createdAt DateTime @default(now())
+
+  captureSession UserCaptureSession @relation(fields: [captureSessionId], references: [id], onDelete: Cascade)
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([captureSessionId, createdAt])
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
